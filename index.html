@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trình Diễn Drone - Happy New Year 2027</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter hỗ trợ đầy đủ tiếng Việt -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tải Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tải Tone.js để phát giai điệu Happy New Year -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 25%, #0c1428 0%, #050814 55%, #02040a 100%);
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+            user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+    </style>
+</head>
+<body>
+    <!-- Container Three.js -->
+    <div id="canvas-container" class="w-full h-full"></div>
+
+    <!-- Nút Chính diện góc trên bên phải -->
+    <div class="fixed top-4 right-4 z-20 flex items-center gap-2">
+        <button id="btn-reset-view" class="glass px-3.5 py-2 rounded-full text-xs sm:text-sm font-medium text-slate-200 hover:bg-white/10 active:scale-95 transition">
+            Chính diện
+        </button>
+    </div>
+
+    <!-- Màn hình đếm ngược đến 23:10:00 ngày 31/12/2026 -->
+    <div id="countdown-overlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#040712]/80 backdrop-blur-md px-4 transition-opacity duration-700">
+        <p class="text-amber-300 text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase mb-3">
+            Sắp bắt đầu trình diễn Drone
+        </p>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-white mb-6 text-center">
+            Happy New Year 2027
+        </h1>
+        <div id="countdown-timer" class="glass px-6 sm:px-10 py-5 rounded-3xl text-4xl sm:text-6xl font-extrabold tracking-widest text-amber-400 tabular-nums shadow-2xl transition-all duration-300">
+            00:00:00
+        </div>
+        <p id="countdown-sub" class="text-slate-300 text-xs sm:text-sm mt-4">
+            Đếm ngược đến <span class="text-white font-semibold">23:45 • 31/12/2026</span>
+        </p>
+    </div>
+
+    <!-- Nhạc nền MP3 phát lặp -->
+    <audio id="bg-music" src="https://files.catbox.moe/o9ieic.mp3" loop preload="auto"></audio>
+
+    <!-- Màn hình kết thúc trình chiếu -->
+    <div id="end-overlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#040712]/85 backdrop-blur-md px-6 text-center opacity-0 pointer-events-none transition-opacity duration-1000">
+        <p class="text-amber-300 text-xs sm:text-sm font-semibold tracking-[0.25em] uppercase mb-3">
+            Happy New Year 2027
+        </p>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-white mb-3">
+            Màn trình diễn đã kết thúc
+        </h2>
+        <p class="text-slate-300 text-base sm:text-lg mb-6">
+            Cảm ơn quý khán giả đã theo dõi • Hẹn gặp lại!
+        </p>
+        <div class="glass px-5 py-2.5 rounded-full text-xs sm:text-sm text-amber-300 font-medium">
+            2026. Bản quyền HIEUGROUP
+        </div>
+    </div>
+
+    <!-- Dòng chữ bản quyền ở phía dưới -->
+    <div class="fixed bottom-4 left-0 right-0 z-20 flex flex-col items-center px-3 pointer-events-none">
+        <div class="text-xs sm:text-sm font-medium text-slate-300/90 bg-black/45 px-4 py-1.5 rounded-full backdrop-blur-sm text-center border border-white/10">
+            2026. Bản quyền HIEUGROUP
+        </div>
+    </div>
+
+    <script>
+        const DRONE_COUNT = 3000;
+        const HOLD_DURATION_MS = 10000; // Giữ đủ 10 giây sau khi đã xếp thẳng hàng đẹp đẽ
+
+        const FORMATION_META = [
+            { id: 0, label: 'Tập kết', is3D: true },
+            { id: 1, label: 'Nón Quai Thao', is3D: true },
+            { id: 2, label: 'Lăng Bác', is3D: true },
+            { id: 3, label: 'Chùa Một Cột', is3D: true },
+            { id: 4, label: 'Tháp Rùa', is3D: true },
+            { id: 5, label: 'Cầu Trần Thị Lý', is3D: true },
+            { id: 6, label: 'Chợ Bến Thành', is3D: true },
+            { id: 7, label: 'Mừng Đảng Mừng Xuân', is3D: false },
+            { id: 8, label: 'HIEUGROUP Cảm Ơn', is3D: false },
+            { id: 9, label: 'CODE ĐỘC QUYỀN', is3D: false },
+            { id: 10, label: 'Happy New Year', is3D: false },
+            { id: 11, label: '2027', is3D: false },
+            { id: 12, label: 'Pháo hoa', is3D: true }
+        ];
+
+        let scene, camera, renderer, droneSystem, geometry;
+        let formations = [];
+        let currentIndex = 0;
+        let targetPositions = null;
+        let targetColors = null;
+        let isDragging = false, prevX = 0, prevY = 0;
+        let rotX = 0.08, rotY = 0, targetRotX = 0.08, targetRotY = 0;
+        let lastTime = performance.now();
+        let hasSettled = false;
+        let settledTime = 0;
+        let showStarted = false;
+        let isLandingToFinish = false;
+        let showEnded = false;
+        const bgAudio = document.getElementById('bg-music');
+
+        // Tạo texture đốm sáng tròn cho mỗi Drone
+        function createDroneTexture() {
+            const c = document.createElement('canvas');
+            c.width = 64; c.height = 64;
+            const ctx = c.getContext('2d');
+            const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+            g.addColorStop(0, 'rgba(255,255,255,1)');
+            g.addColorStop(0.25, 'rgba(255,255,255,0.9)');
+            g.addColorStop(0.6, 'rgba(255,255,255,0.25)');
+            g.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, 64, 64);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // Công cụ tạo hình 3D từ các đường nét kiến trúc
+        function make3DBuilder() {
+            const pts = [];
+            function pushPt(x, y, z, hex) {
+                const c = new THREE.Color(hex);
+                pts.push({ x, y, z, r: c.r, g: c.g, b: c.b });
+            }
+            function addLine(x1, y1, z1, x2, y2, z2, steps, hex) {
+                const n = Math.max(2, steps);
+                for (let i = 0; i <= n; i++) {
+                    const t = i / n;
+                    pushPt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t, hex);
+                }
+            }
+            function addBox(cx, cy, cz, w, h, d, step, hex) {
+                const hw = w / 2, hh = h / 2, hd = d / 2;
+                const sx = Math.max(2, Math.round(w / step));
+                const sy = Math.max(2, Math.round(h / step));
+                const sz = Math.max(2, Math.round(d / step));
+                // 12 cạnh hộp
+                addLine(cx - hw, cy - hh, cz - hd, cx + hw, cy - hh, cz - hd, sx, hex);
+                addLine(cx - hw, cy + hh, cz - hd, cx + hw, cy + hh, cz - hd, sx, hex);
+                addLine(cx - hw, cy - hh, cz + hd, cx + hw, cy - hh, cz + hd, sx, hex);
+                addLine(cx - hw, cy + hh, cz + hd, cx + hw, cy + hh, cz + hd, sx, hex);
+                addLine(cx - hw, cy - hh, cz - hd, cx - hw, cy + hh, cz - hd, sy, hex);
+                addLine(cx + hw, cy - hh, cz - hd, cx + hw, cy + hh, cz - hd, sy, hex);
+                addLine(cx - hw, cy - hh, cz + hd, cx - hw, cy + hh, cz + hd, sy, hex);
+                addLine(cx + hw, cy - hh, cz + hd, cx + hw, cy + hh, cz + hd, sy, hex);
+                addLine(cx - hw, cy - hh, cz - hd, cx - hw, cy - hh, cz + hd, sz, hex);
+                addLine(cx + hw, cy - hh, cz - hd, cx + hw, cy - hh, cz + hd, sz, hex);
+                addLine(cx - hw, cy + hh, cz - hd, cx - hw, cy + hh, cz + hd, sz, hex);
+                addLine(cx + hw, cy + hh, cz - hd, cx + hw, cy + hh, cz + hd, sz, hex);
+            }
+            function addArch(cx, cy, cz, rx, ry, steps, hex) {
+                for (let i = 0; i <= steps; i++) {
+                    const a = (i / steps) * Math.PI;
+                    pushPt(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, cz, hex);
+                }
+            }
+            function addCircle(cx, cy, cz, r, steps, hex, axis = 'z') {
+                for (let i = 0; i < steps; i++) {
+                    const a = (i / steps) * Math.PI * 2;
+                    if (axis === 'z') pushPt(cx + Math.cos(a) * r, cy + Math.sin(a) * r, cz, hex);
+                    else if (axis === 'y') pushPt(cx + Math.cos(a) * r, cy, cz + Math.sin(a) * r, hex);
+                }
+            }
+            function finalize() {
+                const pos = new Float32Array(DRONE_COUNT * 3);
+                const col = new Float32Array(DRONE_COUNT * 3);
+                for (let i = 0; i < DRONE_COUNT; i++) {
+                    const p = pts[i % pts.length];
+                    pos[i * 3] = p.x;
+                    pos[i * 3 + 1] = p.y;
+                    pos[i * 3 + 2] = p.z;
+                    col[i * 3] = p.r;
+                    col[i * 3 + 1] = p.g;
+                    col[i * 3 + 2] = p.b;
+                }
+                return { pos, col };
+            }
+            return { pushPt, addLine, addBox, addArch, addCircle, finalize };
+        }
+
+        // Lấy mẫu điểm từ canvas 2D cho các dòng chữ sắc nét
+        function samplePointsFromCanvas(drawFn, scale = 0.1, layers = 1, depth = 0) {
+            const c = document.createElement('canvas');
+            c.width = 1200;
+            c.height = 420;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            drawFn(ctx, c.width, c.height);
+
+            const img = ctx.getImageData(0, 0, c.width, c.height).data;
+            const pts = [];
+            const step = 4;
+            for (let y = 0; y < c.height; y += step) {
+                for (let x = 0; x < c.width; x += step) {
+                    const idx = (y * c.width + x) * 4;
+                    if (img[idx + 3] > 140) {
+                        pts.push({
+                            x: (x - c.width / 2) * scale,
+                            y: (c.height / 2 - y) * scale,
+                            r: img[idx] / 255,
+                            g: img[idx + 1] / 255,
+                            b: img[idx + 2] / 255
+                        });
+                    }
+                }
+            }
+            const pos = new Float32Array(DRONE_COUNT * 3);
+            const col = new Float32Array(DRONE_COUNT * 3);
+            if (pts.length === 0) return { pos, col };
+            for (let i = 0; i < DRONE_COUNT; i++) {
+                const p = pts[Math.floor((i / DRONE_COUNT) * pts.length) % pts.length];
+                const l = layers > 1 ? ((i % layers) / (layers - 1) - 0.5) * depth : 0;
+                pos[i * 3] = p.x;
+                pos[i * 3 + 1] = p.y;
+                pos[i * 3 + 2] = l;
+                col[i * 3] = p.r;
+                col[i * 3 + 1] = p.g;
+                col[i * 3 + 2] = p.b;
+            }
+            return { pos, col };
+        }
+
+        function initFormations() {
+            formations = [];
+
+            // 0. TẬP KẾT (Bãi lưới vuông phẳng dưới đất y = -48)
+            {
+                const pos = new Float32Array(DRONE_COUNT * 3);
+                const col = new Float32Array(DRONE_COUNT * 3);
+                const cols = 60, rows = 50, spacing = 1.6;
+                const c = new THREE.Color('#38BDF8');
+                for (let i = 0; i < DRONE_COUNT; i++) {
+                    const gx = i % cols;
+                    const gz = Math.floor(i / cols);
+                    pos[i * 3] = (gx - cols / 2) * spacing;
+                    pos[i * 3 + 1] = -48;
+                    pos[i * 3 + 2] = (gz - rows / 2) * spacing;
+                    col[i * 3] = c.r * 0.7;
+                    col[i * 3 + 1] = c.g * 0.7;
+                    col[i * 3 + 2] = c.b * 0.9;
+                }
+                formations.push({ pos, col });
+            }
+
+            // 1. NÓN QUAI THAO (Bắc Ninh) - 2 dây quai nối 2 cạnh tròn + tua rua rủ từ cạnh phải phía sau
+            {
+                const b = make3DBuilder();
+                const R = 24;
+                // Vành nón và nan nón
+                b.addCircle(0, 6, 0, R, 90, '#EF4444');
+                b.addCircle(0, 6, -1.5, R - 2, 80, '#FACC15');
+                b.addCircle(0, 6, -3, R * 0.65, 60, '#FBBF24');
+                b.addCircle(0, 6, -4.5, R * 0.35, 40, '#FDE047');
+                b.addCircle(0, 6, -5.5, 3, 20, '#FFFFFF');
+                for (let i = 0; i < 16; i++) {
+                    const a = (i / 16) * Math.PI * 2;
+                    b.addLine(0, 6, -5.5, Math.cos(a) * R, 6 + Math.sin(a) * R, 0, 12, '#FACC15');
+                }
+                // 2 dây quai buộc nối 2 cạnh tròn trái/phải vòng xuống dưới
+                for (let i = 0; i <= 45; i++) {
+                    const t = i / 45;
+                    const x = -R + t * (2 * R);
+                    const y = 6 - Math.sin(t * Math.PI) * 18;
+                    b.pushPt(x, y, -3.5 - Math.sin(t * Math.PI) * 2.5, '#F43F5E');
+                }
+                // Các dải tua rua dài/ngắn rủ từ cạnh phải (x ≈ +R) phía sau nón
+                const ribbons = [
+                    { color: '#EF4444', len: 42, sway: 6, z: -6 },
+                    { color: '#38BDF8', len: 36, sway: 9, z: -7.5 },
+                    { color: '#FACC15', len: 30, sway: 4, z: -6.5 },
+                    { color: '#FB923C', len: 24, sway: 11, z: -8 }
+                ];
+                ribbons.forEach((rb, idx) => {
+                    const sx = R - 2 - idx * 0.8;
+                    const sy = 6 - idx * 1.2;
+                    for (let i = 0; i <= 36; i++) {
+                        const t = i / 36;
+                        const x = sx + Math.sin(t * Math.PI * 1.5) * rb.sway;
+                        const y = sy - t * rb.len;
+                        b.pushPt(x, y, rb.z, rb.color);
+                    }
+                });
+                formations.push(b.finalize());
+            }
+
+            // 2. LĂNG CHỦ TỊCH HỒ CHÍ MINH (Hà Nội)
+            {
+                const b = make3DBuilder();
+                b.addBox(0, -18, 0, 56, 6, 32, 3.2, '#D4B483');
+                b.addBox(0, -12, 0, 48, 6, 28, 3.2, '#D4B483');
+                b.addBox(0, -6, 0, 42, 6, 24, 3.2, '#E5C590');
+                // 7 cột đá
+                for (let i = -3; i <= 3; i++) {
+                    b.addBox(i * 5.2, 6, 10, 1.8, 18, 2, 2.5, '#FDE68A');
+                    b.addBox(i * 5.2, 6, -10, 1.8, 18, 2, 2.5, '#FDE68A');
+                }
+                // Cửa chính
+                b.addBox(0, -14, 15.5, 10, 9, 1, 2, '#B45309');
+                // Mái lăng
+                b.addBox(0, 18, 0, 46, 5, 28, 3, '#FACC15');
+                b.addBox(0, 22.5, 0, 34, 4, 22, 3, '#FDE047');
+                formations.push(b.finalize());
+            }
+
+            // 3. CHÙA MỘT CỘT (Hà Nội)
+            {
+                const b = make3DBuilder();
+                // Trụ đá
+                for (let y = -22; y <= -2; y += 2) {
+                    b.addCircle(0, y, 0, 4.2, 16, '#E5E7EB', 'y');
+                }
+                // Thanh chống xiên chữ V
+                for (const s of [-1, 1]) {
+                    b.addLine(s * 3.5, -14, 0, s * 14, -1, 0, 12, '#D97706');
+                    b.addLine(0, -14, s * 3.5, 0, -1, s * 14, 12, '#D97706');
+                }
+                // Đài & thân chùa
+                b.addBox(0, 4, 0, 28, 10, 28, 3, '#FBBF24');
+                // Mái cong 2 tầng
+                b.addBox(0, 11, 0, 34, 3, 34, 3.2, '#EF4444');
+                b.addBox(0, 16, 0, 20, 4, 20, 3, '#F59E0B');
+                b.addLine(-19, 13, -19, -15, 10, -15, 6, '#FACC15');
+                b.addLine(19, 13, -19, 15, 10, -15, 6, '#FACC15');
+                b.addLine(-19, 13, 19, -15, 10, 15, 6, '#FACC15');
+                b.addLine(19, 13, 19, 15, 10, 15, 6, '#FACC15');
+                formations.push(b.finalize());
+            }
+
+            // 4. THÁP RÙA (Hà Nội) - 4 tầng cao vút + bậc thang mặt trước + lan can từng tầng
+            {
+                const b = make3DBuilder();
+                // Bệ đá rộng & bậc thang mặt trước
+                b.addBox(0, -22, 0, 42, 4, 30, 3.5, '#A3E635');
+                b.addBox(0, -23.5, 17, 12, 3, 6, 2.2, '#FACC15');
+                // Tầng 1 + 3 cửa vòm mặt trước/sau
+                b.addBox(0, -13, 0, 30, 14, 22, 3.2, '#EAB308');
+                [-8, 0, 8].forEach((ox) => {
+                    b.addArch(ox, -19, 11.2, ox === 0 ? 3.2 : 2, ox === 0 ? 7 : 5, 10, '#FEF08A');
+                    b.addArch(ox, -19, -11.2, ox === 0 ? 3.2 : 2, ox === 0 ? 7 : 5, 10, '#FEF08A');
+                });
+                // Tầng 2
+                b.addBox(0, -5, 0, 32, 1.8, 24, 3, '#84CC16');
+                b.addBox(0, 2, 0, 22, 12, 16, 3, '#FACC15');
+                [-5.5, 0, 5.5].forEach((ox) => {
+                    b.addArch(ox, -3, 8.2, ox === 0 ? 2.6 : 1.7, ox === 0 ? 5.5 : 4, 8, '#FEF08A');
+                });
+                // Tầng 3
+                b.addBox(0, 9, 0, 24, 1.8, 18, 2.8, '#84CC16');
+                b.addBox(0, 14.5, 0, 14, 9, 12, 2.8, '#FACC15');
+                b.addArch(0, 11, 6.2, 2.4, 4.5, 8, '#FEF08A');
+                // Tầng 4 + mái chóp cong
+                b.addBox(0, 20, 0, 16, 1.5, 14, 2.6, '#FDE047');
+                b.addLine(-9, 21, -7, 0, 29, 0, 10, '#F59E0B');
+                b.addLine(9, 21, -7, 0, 29, 0, 10, '#F59E0B');
+                b.addLine(-9, 21, 7, 0, 29, 0, 10, '#F59E0B');
+                b.addLine(9, 21, 7, 0, 29, 0, 10, '#F59E0B');
+                b.addLine(0, 29, 0, 0, 35, 0, 8, '#FFFFFF');
+                formations.push(b.finalize());
+            }
+
+            // 5. CẦU TRẦN THỊ LÝ (Đà Nẵng) - Cầu dây văng đơn giản, thanh thoát
+            {
+                const b = make3DBuilder();
+                // Mặt cầu
+                b.addLine(-54, -8, -4, 54, -8, -4, 40, '#E2E8F0');
+                b.addLine(-54, -8, 4, 54, -8, 4, 40, '#E2E8F0');
+                // Tháp chữ Y nghiêng
+                b.addLine(-4, -8, -5, 4, 28, 0, 24, '#FACC15');
+                b.addLine(-4, -8, 5, 4, 28, 0, 24, '#FACC15');
+                // Dây văng cánh buồm hai bên
+                for (let i = 1; i <= 10; i++) {
+                    const t = i / 10;
+                    const px = 4 - t * 2;
+                    const py = 6 + t * 22;
+                    b.addLine(px, py, 0, -10 - t * 42, -8, -3.5, 10, '#38BDF8');
+                    b.addLine(px, py, 0, 12 + t * 38, -8, 3.5, 10, '#FB7185');
+                }
+                formations.push(b.finalize());
+            }
+
+            // 6. CHỢ BẾN THÀNH (TP.HCM)
+            {
+                const b = make3DBuilder();
+                // Khối tháp đồng hồ trung tâm
+                b.addBox(0, 4, 0, 14, 34, 14, 3, '#FBBF24');
+                b.addCircle(0, 13, 7.2, 3.6, 20, '#FFFFFF');
+                b.addLine(0, 13, 7.3, 0, 15.5, 7.3, 4, '#0F172A');
+                b.addLine(0, 13, 7.3, 2, 13, 7.3, 4, '#0F172A');
+                // Chóp mái tháp
+                b.addLine(-8, 21, -8, 0, 29, 0, 8, '#EF4444');
+                b.addLine(8, 21, -8, 0, 29, 0, 8, '#EF4444');
+                b.addLine(-8, 21, 8, 0, 29, 0, 8, '#EF4444');
+                b.addLine(8, 21, 8, 0, 29, 0, 8, '#EF4444');
+                b.addLine(0, 29, 0, 0, 35, 0, 6, '#FDE047');
+                // 2 cánh nhà & mái ngói đỏ
+                b.addBox(-24, -6, 0, 30, 14, 16, 3.2, '#F59E0B');
+                b.addBox(24, -6, 0, 30, 14, 16, 3.2, '#F59E0B');
+                b.addBox(-24, 3, 0, 32, 4, 18, 3.2, '#EF4444');
+                b.addBox(24, 3, 0, 32, 4, 18, 3.2, '#EF4444');
+                formations.push(b.finalize());
+            }
+
+            // 7. MỪNG ĐẢNG MỪNG XUÂN / MỪNG ĐẤT NƯỚC ĐỔI MỚI
+            formations.push(samplePointsFromCanvas((ctx, w, h) => {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 58px "Inter", sans-serif';
+                ctx.fillStyle = '#EF4444';
+                ctx.fillText('MỪNG ĐẢNG MỪNG XUÂN', w / 2, h / 2 - 52);
+                ctx.fillStyle = '#FACC15';
+                ctx.fillText('MỪNG ĐẤT NƯỚC ĐỔI MỚI', w / 2, h / 2 + 52);
+            }, 0.082, 1, 0));
+
+            // 8. HIEUGROUP CẢM ƠN
+            formations.push(samplePointsFromCanvas((ctx, w, h) => {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 100px "Inter", sans-serif';
+                ctx.fillStyle = '#F97316';
+                ctx.fillText('HIEUGROUP', w / 2, h / 2 - 64);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('CẢM ƠN', w / 2, h / 2 + 64);
+            }, 0.11, 1, 0));
+
+            // 9. CODE ĐỘC QUYỀN / CMNM2027FGH6
+            formations.push(samplePointsFromCanvas((ctx, w, h) => {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 78px "Inter", sans-serif';
+                ctx.fillStyle = '#38BDF8';
+                ctx.fillText('CODE ĐỘC QUYỀN', w / 2, h / 2 - 58);
+                ctx.font = '800 72px "Inter", sans-serif';
+                ctx.fillStyle = '#FACC15';
+                ctx.fillText('CMNM2027FGH6', w / 2, h / 2 + 58);
+            }, 0.105, 1, 0));
+
+            // 10. HAPPY NEW YEAR (Xuất hiện sau)
+            formations.push(samplePointsFromCanvas((ctx, w, h) => {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 112px "Inter", sans-serif';
+                ctx.fillStyle = '#FBBF24';
+                ctx.fillText('HAPPY', w / 2, h / 2 - 68);
+                ctx.fillStyle = '#38BDF8';
+                ctx.fillText('NEW YEAR', w / 2, h / 2 + 68);
+            }, 0.11, 1, 0));
+
+            // 11. 2027
+            formations.push(samplePointsFromCanvas((ctx, w, h) => {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.font = '800 190px "Inter", sans-serif';
+                const grad = ctx.createLinearGradient(w * 0.25, 0, w * 0.75, 0);
+                grad.addColorStop(0, '#FACC15');
+                grad.addColorStop(0.5, '#FB7185');
+                grad.addColorStop(1, '#38BDF8');
+                ctx.fillStyle = grad;
+                ctx.fillText('2027', w / 2, h / 2);
+            }, 0.12, 1, 0));
+
+            // 12. PHÁO HOA 3D
+            {
+                const b = make3DBuilder();
+                const bursts = [
+                    { cx: 0, cy: 12, cz: 0, r: 22, rays: 28, color: '#FACC15' },
+                    { cx: -28, cy: 4, cz: -6, r: 15, rays: 20, color: '#FB7185' },
+                    { cx: 28, cy: 6, cz: 4, r: 16, rays: 20, color: '#38BDF8' },
+                    { cx: -14, cy: -8, cz: 10, r: 11, rays: 14, color: '#A855F7' },
+                    { cx: 16, cy: -10, cz: -8, r: 11, rays: 14, color: '#34D399' }
+                ];
+                bursts.forEach((bs) => {
+                    for (let i = 0; i < bs.rays; i++) {
+                        const phi = Math.acos(1 - 2 * (i + 0.5) / bs.rays);
+                        const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+                        const dx = Math.sin(phi) * Math.cos(theta);
+                        const dy = Math.sin(phi) * Math.sin(theta);
+                        const dz = Math.cos(phi);
+                        b.addLine(
+                            bs.cx, bs.cy, bs.cz,
+                            bs.cx + dx * bs.r, bs.cy + dy * bs.r, bs.cz + dz * bs.r,
+                            8,
+                            bs.color
+                        );
+                    }
+                });
+                formations.push(b.finalize());
+            }
+        }
+
+        function switchFormation(index) {
+            currentIndex = index;
+            const f = formations[index];
+            targetPositions = f.pos;
+            targetColors = f.col;
+            hasSettled = false;
+            settledTime = 0;
+            targetRotY = 0;
+            targetRotX = FORMATION_META[index].is3D ? 0.08 : 0;
+        }
+
+        function startMusic() {
+            try {
+                if (bgAudio && bgAudio.paused) {
+                    bgAudio.play().catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        // Cứ chạm vào web là phát nhạc lặp
+        document.addEventListener('pointerdown', () => {
+            if (!showEnded) startMusic();
+        }, { passive: true });
+        document.addEventListener('touchstart', () => {
+            if (!showEnded) startMusic();
+        }, { passive: true });
+
+        function showEndScreen(isPermanentLock = false) {
+            if (showEnded && !isPermanentLock) return;
+            showEnded = true;
+            if (isPermanentLock) {
+                try {
+                    localStorage.setItem('drone_show_2027_ended', 'true');
+                } catch (e) {}
+            }
+            const overlay = document.getElementById('countdown-overlay');
+            if (overlay) overlay.remove();
+            const endEl = document.getElementById('end-overlay');
+            if (endEl) {
+                endEl.classList.remove('opacity-0', 'pointer-events-none');
+            }
+            try {
+                if (bgAudio && !bgAudio.paused) {
+                    bgAudio.pause();
+                }
+            } catch (e) {}
+        }
+
+        function startShow() {
+            if (showStarted || showEnded) return;
+            showStarted = true;
+            const overlay = document.getElementById('countdown-overlay');
+            if (overlay) {
+                overlay.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => overlay.remove(), 750);
+            }
+            startMusic();
+
+            setTimeout(() => {
+                if (formations.length > 1 && currentIndex === 0 && !isLandingToFinish && !showEnded) {
+                    switchFormation(1);
+                }
+            }, 1200);
+        }
+
+        function startCountdownTo2345() {
+            const targetStart = new Date(2026, 11, 31, 23, 45, 0);
+            const targetLock = new Date(2026, 11, 31, 23, 50, 0);
+            const timerEl = document.getElementById('countdown-timer');
+            const subEl = document.getElementById('countdown-sub');
+
+            // Kiểm tra khóa vĩnh viễn khi đã đến hoặc qua 23:50
+            try {
+                if (localStorage.getItem('drone_show_2027_ended') === 'true' || Date.now() >= targetLock.getTime()) {
+                    showEndScreen(true);
+                    return;
+                }
+            } catch (e) {}
+
+            // Tự động khóa vĩnh viễn đúng 23:50
+            setInterval(() => {
+                if (Date.now() >= targetLock.getTime()) {
+                    showEndScreen(true);
+                }
+            }, 1000);
+
+            function tick() {
+                if (showStarted || showEnded) return;
+                const diff = targetStart.getTime() - Date.now();
+                if (diff <= 0) {
+                    if (timerEl) timerEl.textContent = '0';
+                    startShow();
+                    return;
+                }
+                const totalSec = Math.ceil(diff / 1000);
+                if (totalSec <= 10) {
+                    // 10 giây cuối: chỉ hiện số giây kiểu cực to
+                    if (timerEl) {
+                        timerEl.textContent = String(totalSec);
+                        timerEl.className = 'glass px-10 py-6 rounded-full text-8xl sm:text-9xl font-extrabold text-amber-300 tabular-nums shadow-2xl scale-110 transition-all duration-300';
+                    }
+                    if (subEl) subEl.style.opacity = '0';
+                } else {
+                    const h = Math.floor(diff / 3600000);
+                    const m = Math.floor((diff % 3600000) / 60000);
+                    const s = Math.floor((diff % 60000) / 1000);
+                    if (timerEl) {
+                        timerEl.textContent = [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+                    }
+                }
+                setTimeout(tick, 200);
+            }
+            tick();
+        }
+
+        // Khởi chạy kiểm tra khóa hoặc đếm ngược ngay lập tức
+        startCountdownTo2345();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            if (droneSystem && targetPositions && targetColors) {
+                const posAttr = geometry.getAttribute('position');
+                const colAttr = geometry.getAttribute('color');
+                const posArr = posAttr.array;
+                const colArr = colAttr.array;
+                const lerpPos = 1 - Math.exp(-dt * 0.55); // Bay đổi hình chậm rãi, mượt mà
+                const lerpCol = 1 - Math.exp(-dt * 1.2);
+                let maxErr = 0;
+
+                for (let i = 0; i < DRONE_COUNT * 3; i += 3) {
+                    const dx = targetPositions[i] - posArr[i];
+                    const dy = targetPositions[i + 1] - posArr[i + 1];
+                    const dz = targetPositions[i + 2] - posArr[i + 2];
+                    posArr[i] += dx * lerpPos;
+                    posArr[i + 1] += dy * lerpPos;
+                    posArr[i + 2] += dz * lerpPos;
+
+                    const err = Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz));
+                    if (err > maxErr) maxErr = err;
+
+                    colArr[i] += (targetColors[i] - colArr[i]) * lerpCol;
+                    colArr[i + 1] += (targetColors[i + 1] - colArr[i + 1]) * lerpCol;
+                    colArr[i + 2] += (targetColors[i + 2] - colArr[i + 2]) * lerpCol;
+                }
+                posAttr.needsUpdate = true;
+                colAttr.needsUpdate = true;
+
+                if (showStarted && !showEnded) {
+                    if (isLandingToFinish && currentIndex === 0) {
+                        if (maxErr < 1.2) {
+                            showEndScreen();
+                        }
+                    } else if (currentIndex > 0) {
+                        if (!hasSettled && maxErr < 0.85) {
+                            hasSettled = true;
+                            settledTime = now;
+                        }
+                        if (hasSettled) {
+                            // Xoay nhẹ với hình 3D, giữ yên với chữ
+                            if (FORMATION_META[currentIndex].is3D && !isDragging) {
+                                targetRotY += 0.0025;
+                            }
+                            if (now - settledTime >= HOLD_DURATION_MS) {
+                                if (currentIndex === formations.length - 1) {
+                                    // Sau Pháo hoa, bay xuống bãi tập kết rồi kết thúc
+                                    isLandingToFinish = true;
+                                    switchFormation(0);
+                                } else {
+                                    switchFormation(currentIndex + 1);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            rotX += (targetRotX - rotX) * 0.08;
+            rotY += (targetRotY - rotY) * 0.08;
+            droneSystem.rotation.x = rotX;
+            droneSystem.rotation.y = rotY;
+
+            renderer.render(scene, camera);
+        }
+
+        function updateCameraForAspect() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            // Tự động lùi camera xa hơn trên màn hình dọc để không bị cắt 2 bên
+            camera.position.z = w < h ? Math.max(195, Math.round(92 / camera.aspect)) : 105;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        window.onload = async function () {
+            if (document.fonts && document.fonts.ready) {
+                try { await document.fonts.ready; } catch (e) {}
+            }
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+            updateCameraForAspect();
+
+            // Nền sao đêm
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(600 * 3);
+            for (let i = 0; i < 600; i++) {
+                starPos[i * 3] = (Math.random() - 0.5) * 400;
+                starPos[i * 3 + 1] = (Math.random() - 0.5) * 260;
+                starPos[i * 3 + 2] = -120 - Math.random() * 140;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.7, transparent: true, opacity: 0.45 })));
+
+            initFormations();
+
+            geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(formations[0].pos), 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(formations[0].col), 3));
+
+            const mat = new THREE.PointsMaterial({
+                size: 1.55,
+                map: createDroneTexture(),
+                vertexColors: true,
+                transparent: true,
+                depthWrite: false,
+                blending: THREE.AdditiveBlending
+            });
+
+            droneSystem = new THREE.Points(geometry, mat);
+            scene.add(droneSystem);
+
+            // Sự kiện chuột & cảm ứng để xoay 3D
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                prevX = e.clientX;
+                prevY = e.clientY;
+            });
+            window.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                targetRotY += (e.clientX - prevX) * 0.008;
+                targetRotX += (e.clientY - prevY) * 0.008;
+                prevX = e.clientX;
+                prevY = e.clientY;
+            });
+            window.addEventListener('pointerup', () => { isDragging = false; });
+            window.addEventListener('resize', updateCameraForAspect);
+
+            document.getElementById('btn-reset-view').onclick = () => {
+                targetRotY = 0;
+                targetRotX = FORMATION_META[currentIndex].is3D ? 0.08 : 0;
+            };
+
+            switchFormation(0);
+            if (showStarted && !isLandingToFinish) {
+                setTimeout(() => {
+                    if (currentIndex === 0 && !isLandingToFinish) switchFormation(1);
+                }, 800);
+            }
+            animate(performance.now());
+        };
+    </script>
+</body>
+</html>
