@@ -123,7 +123,7 @@
             { id: 16, label: 'GitHub', is3D: false, initRotX: 0, initRotY: 0, anim: 'wave' },
             { id: 17, label: 'Cloudflare', is3D: false, initRotX: 0, initRotY: 0, anim: 'wave' },
             { id: 18, label: 'Happy New Year', is3D: false, initRotX: 0, initRotY: 0, anim: 'wave' },
-            { id: 19, label: '2027', is3D: false, initRotX: 0, initRotY: 0, anim: 'wave' },
+            { id: 19, label: '2027', is3D: true, initRotX: 0.08, initRotY: -0.18, anim: 'wave' },
             { id: 20, label: 'Pháo hoa', is3D: true, initRotX: 0.08, initRotY: 0 },
             { id: 21, label: 'Mã QR', is3D: false, initRotX: 0, initRotY: 0, holdMs: 20000 }
         ];
@@ -254,6 +254,14 @@
             const pts = sampleGridFromCanvas(drawFn, scale, step, DRONE_COUNT);
             const pos = new Float32Array(DRONE_COUNT * 3);
             const col = new Float32Array(DRONE_COUNT * 3);
+            const starPalette = [
+                new THREE.Color('#FFFFFF'),
+                new THREE.Color('#FEF08A'),
+                new THREE.Color('#BAE6FD'),
+                new THREE.Color('#FDE047')
+            ];
+            let starCount = 0;
+            const MAX_STARS = 28;
             for (let i = 0; i < DRONE_COUNT; i++) {
                 if (i < pts.length) {
                     pos[i * 3] = pts[i].x;
@@ -262,8 +270,20 @@
                     col[i * 3] = pts[i].r;
                     col[i * 3 + 1] = pts[i].g;
                     col[i * 3 + 2] = pts[i].b;
+                } else if (starCount < MAX_STARS) {
+                    const angle = (starCount / MAX_STARS) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+                    const rx = 44 + Math.random() * 24;
+                    const ry = 20 + Math.random() * 14;
+                    pos[i * 3] = Math.cos(angle) * rx;
+                    pos[i * 3 + 1] = Math.sin(angle) * ry;
+                    pos[i * 3 + 2] = -3 - Math.random() * 4;
+                    const sc = starPalette[starCount % starPalette.length];
+                    col[i * 3] = sc.r;
+                    col[i * 3 + 1] = sc.g;
+                    col[i * 3 + 2] = sc.b;
+                    starCount++;
                 } else {
-                    const p = pts.length > 0 ? pts[i % pts.length] : { x: 0, y: 0 };
+                    const p = pts[i % pts.length] || { x: 0, y: 0 };
                     pos[i * 3] = p.x;
                     pos[i * 3 + 1] = p.y;
                     pos[i * 3 + 2] = -2;
@@ -315,7 +335,7 @@
                 formations.push({ pos, col });
             }
 
-            // 1. NÓN QUAI THAO (Trụ thấp bẹt, khép viền đáy, quai nón vòng xuống dưới, tua rua bay gió)
+            // 1. NÓN QUAI THAO
             {
                 const b = make3DBuilder();
                 const R = 24;
@@ -424,7 +444,7 @@
                 formations.push(b.finalize());
             }
 
-            // 4. LĂNG BÁC (Hà Nội)
+            // 4. LĂNG BÁC
             {
                 const b = make3DBuilder();
                 b.addBox(0, -18, 0, 56, 6, 32, 3.2, '#D4B483');
@@ -440,7 +460,7 @@
                 formations.push(b.finalize());
             }
 
-            // 5. KHUÊ VĂN CÁC (Hà Nội)
+            // 5. KHUÊ VĂN CÁC
             {
                 const b = make3DBuilder();
                 [[-14, -10], [14, -10], [-14, 10], [14, 10]].forEach(([px, pz]) => {
@@ -464,7 +484,7 @@
                 formations.push(b.finalize());
             }
 
-            // 6. CHÙA MỘT CỘT (Hà Nội - mái chóp tam giác, 4 đầu đao cong vút, không râu đỉnh)
+            // 6. CHÙA MỘT CỘT
             {
                 const b = make3DBuilder();
                 for (let y = -22; y <= -2; y += 2) {
@@ -486,7 +506,7 @@
                 formations.push(b.finalize());
             }
 
-            // 7. THÁP RÙA (Hà Nội)
+            // 7. THÁP RÙA
             {
                 const b = make3DBuilder();
                 b.addBox(0, -22, 0, 42, 4, 30, 3.5, '#A3E635');
@@ -513,7 +533,7 @@
                 formations.push(b.finalize());
             }
 
-            // 8. CẦU TRẦN THỊ LÝ (Đà Nẵng - 2 đầu dây văng chạm đúng 2 cạnh mặt cầu)
+            // 8. CẦU TRẦN THỊ LÝ
             {
                 const b = make3DBuilder();
                 b.addLine(-54, -8, -4, 54, -8, -4, 40, '#E2E8F0');
@@ -530,7 +550,7 @@
                 formations.push(b.finalize());
             }
 
-            // 9. THÁP CHĂM PA (Miền Trung - bệ bậc thang, cửa vòm nhọn, các tầng thu nhỏ cân đối)
+            // 9. THÁP CHĂM PA
             {
                 const b = make3DBuilder();
                 b.addBox(0, -22, 0, 38, 4, 28, 3.5, '#C2410C');
@@ -547,7 +567,7 @@
                 formations.push(b.finalize());
             }
 
-            // 10. CHỢ BẾN THÀNH (TP.HCM)
+            // 10. CHỢ BẾN THÀNH
             {
                 const b = make3DBuilder();
                 b.addBox(0, 4, 0, 14, 34, 14, 3, '#FBBF24');
@@ -566,7 +586,7 @@
                 formations.push(b.finalize());
             }
 
-            // 11. CỜ VIỆT NAM (Lưới đặc 3.000 drone, sao vàng 5 cánh nhọn hướng thẳng lên trên)
+            // 11. CỜ VIỆT NAM
             {
                 const pos = new Float32Array(DRONE_COUNT * 3);
                 const col = new Float32Array(DRONE_COUNT * 3);
@@ -639,6 +659,14 @@
                 const logoPts = sampleGridFromCanvas(drawLogoFn, 0.1, 5, DRONE_COUNT - HEADER_SLOTS);
                 const pos = new Float32Array(DRONE_COUNT * 3);
                 const col = new Float32Array(DRONE_COUNT * 3);
+                const starPalette = [
+                    new THREE.Color('#FFFFFF'),
+                    new THREE.Color('#FEF08A'),
+                    new THREE.Color('#BAE6FD')
+                ];
+                let starCount = 0;
+                const MAX_PARTNER_STARS = 24;
+
                 for (let i = 0; i < HEADER_SLOTS; i++) {
                     if (i < headerPts.length) {
                         pos[i * 3] = headerPts[i].x;
@@ -647,12 +675,24 @@
                         col[i * 3] = 1;
                         col[i * 3 + 1] = 1;
                         col[i * 3 + 2] = 1;
+                    } else if (starCount < MAX_PARTNER_STARS / 2) {
+                        const angle = (starCount / (MAX_PARTNER_STARS / 2)) * Math.PI * 2;
+                        pos[i * 3] = Math.cos(angle) * (44 + Math.random() * 22);
+                        pos[i * 3 + 1] = Math.sin(angle) * (18 + Math.random() * 14);
+                        pos[i * 3 + 2] = -3 - Math.random() * 4;
+                        const sc = starPalette[starCount % starPalette.length];
+                        col[i * 3] = sc.r;
+                        col[i * 3 + 1] = sc.g;
+                        col[i * 3 + 2] = sc.b;
+                        starCount++;
                     } else {
-                        const p = headerPts[i % headerPts.length];
+                        const p = headerPts[i % headerPts.length] || { x: 0, y: 0 };
                         pos[i * 3] = p.x;
                         pos[i * 3 + 1] = p.y;
                         pos[i * 3 + 2] = -2;
-                        col[i * 3] = 0; col[i * 3 + 1] = 0; col[i * 3 + 2] = 0;
+                        col[i * 3] = 0;
+                        col[i * 3 + 1] = 0;
+                        col[i * 3 + 2] = 0;
                     }
                 }
                 for (let j = 0; j < DRONE_COUNT - HEADER_SLOTS; j++) {
@@ -664,12 +704,24 @@
                         col[idx * 3] = logoPts[j].r;
                         col[idx * 3 + 1] = logoPts[j].g;
                         col[idx * 3 + 2] = logoPts[j].b;
+                    } else if (starCount < MAX_PARTNER_STARS) {
+                        const angle = (starCount / MAX_PARTNER_STARS) * Math.PI * 2 + 0.5;
+                        pos[idx * 3] = Math.cos(angle) * (44 + Math.random() * 22);
+                        pos[idx * 3 + 1] = Math.sin(angle) * (18 + Math.random() * 14);
+                        pos[idx * 3 + 2] = -3 - Math.random() * 4;
+                        const sc = starPalette[starCount % starPalette.length];
+                        col[idx * 3] = sc.r;
+                        col[idx * 3 + 1] = sc.g;
+                        col[idx * 3 + 2] = sc.b;
+                        starCount++;
                     } else {
-                        const p = logoPts.length > 0 ? logoPts[j % logoPts.length] : { x: 0, y: 0 };
+                        const p = logoPts[j % logoPts.length] || { x: 0, y: 0 };
                         pos[idx * 3] = p.x;
                         pos[idx * 3 + 1] = p.y;
                         pos[idx * 3 + 2] = -2;
-                        col[idx * 3] = 0; col[idx * 3 + 1] = 0; col[idx * 3 + 2] = 0;
+                        col[idx * 3] = 0;
+                        col[idx * 3 + 1] = 0;
+                        col[idx * 3 + 2] = 0;
                     }
                 }
                 return { pos, col };
@@ -679,56 +731,110 @@
             formations.push(buildPartnerFormation((ctx, w, h) => {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                const grad = ctx.createLinearGradient(w * 0.25, 0, w * 0.75, 0);
-                grad.addColorStop(0, '#4285F4');
-                grad.addColorStop(0.5, '#9B72CB');
-                grad.addColorStop(1, '#D96570');
+                ctx.font = '800 120px "Inter", sans-serif';
+                const grad = ctx.createLinearGradient(w * 0.3, 0, w * 0.7, 0);
+                grad.addColorStop(0, '#60A5FA');
+                grad.addColorStop(0.5, '#A78BFA');
+                grad.addColorStop(1, '#F472B6');
                 ctx.fillStyle = grad;
-                ctx.font = '800 138px "Inter", sans-serif';
-                ctx.fillText('Gemini', w / 2, h / 2 + 88);
+                ctx.fillText('Gemini', w / 2, h / 2 + 52);
             }));
 
             // 16. GitHub
             formations.push(buildPartnerFormation((ctx, w, h) => {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
+                ctx.font = '800 120px "Inter", sans-serif';
                 ctx.fillStyle = '#E2E8F0';
-                ctx.font = '800 135px "Inter", sans-serif';
-                ctx.fillText('GitHub', w / 2, h / 2 + 88);
+                ctx.fillText('GitHub', w / 2, h / 2 + 52);
             }));
 
             // 17. Cloudflare
             formations.push(buildPartnerFormation((ctx, w, h) => {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillStyle = '#F38020';
-                ctx.font = '800 112px "Inter", sans-serif';
-                ctx.fillText('Cloudflare', w / 2, h / 2 + 88);
+                ctx.font = '800 105px "Inter", sans-serif';
+                ctx.fillStyle = '#F97316';
+                ctx.fillText('Cloudflare', w / 2, h / 2 + 52);
             }));
 
-            // 18. HAPPY NEW YEAR
+            // 18. Happy New Year
             formations.push(buildTextFormation((ctx, w, h) => {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.font = '800 112px "Inter", sans-serif';
-                ctx.fillStyle = '#FBBF24';
-                ctx.fillText('HAPPY', w / 2, h / 2 - 68);
-                ctx.fillStyle = '#38BDF8';
-                ctx.fillText('NEW YEAR', w / 2, h / 2 + 68);
-            }, 0.11, 5));
-
-            // 19. 2027
-            formations.push(buildTextFormation((ctx, w, h) => {
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.font = '800 190px "Inter", sans-serif';
-                const grad = ctx.createLinearGradient(w * 0.25, 0, w * 0.75, 0);
+                ctx.font = '800 108px "Inter", sans-serif';
+                const grad = ctx.createLinearGradient(w * 0.15, 0, w * 0.85, 0);
                 grad.addColorStop(0, '#FACC15');
-                grad.addColorStop(0.5, '#FB7185');
+                grad.addColorStop(0.5, '#F472B6');
                 grad.addColorStop(1, '#38BDF8');
                 ctx.fillStyle = grad;
-                ctx.fillText('2027', w / 2, h / 2);
-            }, 0.12, 5));
+                ctx.fillText('HAPPY NEW YEAR', w / 2, h / 2);
+            }, 0.095, 5));
+
+            // 19. 2027 (Chữ khối 3D có độ dày + sao lấp lánh nhẹ xung quanh)
+            {
+                const basePts = sampleGridFromCanvas((ctx, w, h) => {
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.font = '800 190px "Inter", sans-serif';
+                    const grad = ctx.createLinearGradient(w * 0.25, 0, w * 0.75, 0);
+                    grad.addColorStop(0, '#FACC15');
+                    grad.addColorStop(0.5, '#FB7185');
+                    grad.addColorStop(1, '#38BDF8');
+                    ctx.fillStyle = grad;
+                    ctx.fillText('2027', w / 2, h / 2);
+                }, 0.12, 7, 1100);
+
+                const pos = new Float32Array(DRONE_COUNT * 3);
+                const col = new Float32Array(DRONE_COUNT * 3);
+                const layers = [
+                    { z: 4.5, shade: 1.0 },
+                    { z: 0.0, shade: 0.72 },
+                    { z: -4.5, shade: 0.55 }
+                ];
+                let idx = 0;
+                for (let l = 0; l < layers.length; l++) {
+                    const { z, shade } = layers[l];
+                    for (let j = 0; j < basePts.length && idx < DRONE_COUNT; j++, idx++) {
+                        const p = basePts[j];
+                        pos[idx * 3] = p.x;
+                        pos[idx * 3 + 1] = p.y;
+                        pos[idx * 3 + 2] = z;
+                        col[idx * 3] = p.r * shade;
+                        col[idx * 3 + 1] = p.g * shade;
+                        col[idx * 3 + 2] = p.b * shade;
+                    }
+                }
+                const starPalette = [
+                    new THREE.Color('#FFFFFF'),
+                    new THREE.Color('#FEF08A'),
+                    new THREE.Color('#BAE6FD')
+                ];
+                let starCount = 0;
+                const MAX_STARS = 24;
+                for (; idx < DRONE_COUNT; idx++) {
+                    if (starCount < MAX_STARS) {
+                        const angle = (starCount / MAX_STARS) * Math.PI * 2;
+                        pos[idx * 3] = Math.cos(angle) * (46 + Math.random() * 20);
+                        pos[idx * 3 + 1] = Math.sin(angle) * (20 + Math.random() * 14);
+                        pos[idx * 3 + 2] = -6 - Math.random() * 6;
+                        const sc = starPalette[starCount % starPalette.length];
+                        col[idx * 3] = sc.r;
+                        col[idx * 3 + 1] = sc.g;
+                        col[idx * 3 + 2] = sc.b;
+                        starCount++;
+                    } else {
+                        const p = basePts[idx % basePts.length] || { x: 0, y: 0 };
+                        pos[idx * 3] = p.x;
+                        pos[idx * 3 + 1] = p.y;
+                        pos[idx * 3 + 2] = 0;
+                        col[idx * 3] = 0;
+                        col[idx * 3 + 1] = 0;
+                        col[idx * 3 + 2] = 0;
+                    }
+                }
+                formations.push({ pos, col });
+            }
 
             // 20. PHÁO HOA 3D
             {
@@ -968,30 +1074,35 @@
                         tb = Math.min(1, tb * pulse);
                     }
 
-                    const dx = tx - posArr[i];
-                    const dy = ty - posArr[i + 1];
-                    const dz = tz - posArr[i + 2];
-                    posArr[i] += dx * lerpPos;
-                    posArr[i + 1] += dy * lerpPos;
-                    posArr[i + 2] += dz * lerpPos;
+                    // Vài ngôi sao bên ngoài nhấp nháy sáng tắt và đổi màu nhẹ
+                    if (currentIndex >= 12 && currentIndex <= 19 && baseZ < -2.5 && (tr + tg + tb) > 0.05) {
+                        const wave = Math.sin(tSec * 3.2 + i * 1.13);
+                        const twinkle = wave > 0.15 ? (wave - 0.15) / 0.85 : 0;
+                        tr *= twinkle;
+                        tg *= twinkle;
+                        tb *= twinkle;
+                    }
 
-                    const baseErr = Math.max(
-                        Math.abs(baseX - posArr[i]),
-                        Math.abs(baseY - posArr[i + 1]),
-                        Math.abs(baseZ - posArr[i + 2])
-                    );
-                    if (baseErr > maxErr) maxErr = baseErr;
-
+                    posArr[i] += (tx - posArr[i]) * lerpPos;
+                    posArr[i + 1] += (ty - posArr[i + 1]) * lerpPos;
+                    posArr[i + 2] += (tz - posArr[i + 2]) * lerpPos;
                     colArr[i] += (tr - colArr[i]) * lerpCol;
                     colArr[i + 1] += (tg - colArr[i + 1]) * lerpCol;
                     colArr[i + 2] += (tb - colArr[i + 2]) * lerpCol;
+
+                    const dx = baseX - posArr[i];
+                    const dy = baseY - posArr[i + 1];
+                    const dz = baseZ - posArr[i + 2];
+                    const err = Math.hypot(dx, dy, dz);
+                    if (err > maxErr) maxErr = err;
                 }
+
                 posAttr.needsUpdate = true;
                 colAttr.needsUpdate = true;
 
                 if (showStarted && !showEnded) {
-                    if (isLandingToFinish && hasFinishedShow && currentIndex === 0) {
-                        if (elapsed >= MIN_TRANSITION_MS && maxErr < 1.5) {
+                    if (isLandingToFinish) {
+                        if (elapsed >= MIN_TRANSITION_MS && maxErr < 2.0) {
                             showEndScreenAndRestart();
                         }
                     } else if (currentIndex > 0) {
